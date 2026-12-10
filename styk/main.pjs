@@ -1,0 +1,9 @@
+$meta
+  title = StykAnimate — Stick Figure Animator
+  shortTitle = StykAnimate
+  description = Free stick-figure animation studio: pose rigged figures, draw, use simple and advanced timelines, camera moves, effects, and export video. Verbatim GPL-3.0 port of StykAnimate-App with the engine running locally in your browser.
+  tags = animation, stick figure, animator, keyframes, cartoon, pivot
+
+// The app itself is the upstream StykAnimate web build, mirrored verbatim under
+// src/styk/ (GPL-3.0-or-later, see src/styk/ATTRIBUTION.md). This file only carries metadata.
+appName = StykAnimate
