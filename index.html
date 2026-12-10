@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kinetix Studio — Web Animation Maker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            overflow-x: hidden;
+        }
+        /* Custom scrollbar for timeline */
+        .timeline-scroll::-webkit-scrollbar {
+            height: 6px;
+        }
+        .timeline-scroll::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        .timeline-scroll::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        .timeline-scroll::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* Checkerboard background for transparent canvas feel */
+        .canvas-grid {
+            background-color: #ffffff;
+            background-image: 
+                linear-gradient(45deg, #f1f5f9 25%, transparent 25%), 
+                linear-gradient(-45deg, #f1f5f9 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #f1f5f9 75%), 
+                linear-gradient(-45deg, transparent 75%, #f1f5f9 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Top Header / Studio Bar -->
+    <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur-md px-4 py-3 flex flex-wrap items-center justify-between gap-3 z-30">
+        <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                <i data-lucide="film" class="w-4 h-4 text-white"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-base tracking-tight text-white leading-none">Kinetix Maker</h1>
+                <span class="text-[11px] text-slate-400">Frame-by-Frame Animator</span>
+            </div>
+        </div>
+
+        <!-- Playback Controls -->
+        <div class="flex items-center gap-2 bg-slate-950/80 p-1.5 rounded-xl border border-slate-800">
+            <button id="prevFrameBtn" title="Previous Frame" class="p-2 rounded-lg hover:bg-slate-800 text-slate-300 transition-colors">
+                <i data-lucide="skip-back" class="w-4 h-4"></i>
+            </button>
+            <button id="playPauseBtn" class="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm shadow-md shadow-indigo-600/20 transition-all active:scale-95">
+                <i data-lucide="play" id="playIcon" class="w-4 h-4 fill-current"></i>
+                <span id="playText">Play</span>
+            </button>
+            <button id="nextFrameBtn" title="Next Frame" class="p-2 rounded-lg hover:bg-slate-800 text-slate-300 transition-colors">
+                <i data-lucide="skip-forward" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Right Controls: FPS, Onion Skin, Export -->
+        <div class="flex items-center gap-3">
+            <!-- Onion Skin Toggle -->
+            <button id="onionSkinBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-xs font-medium transition-colors" title="Show ghost of previous frame">
+                <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Onion Skin:</span>
+                <span id="onionStatus">ON</span>
+            </button>
+
+            <!-- FPS Control -->
+            <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg">
+                <span class="text-xs text-slate-400 font-medium">FPS:</span>
+                <input type="number" id="fpsInput" value="8" min="1" max="30" class="w-10 bg-slate-950 text-white text-xs font-semibold text-center rounded border border-slate-700 py-0.5 focus:outline-none focus:border-indigo-500">
+            </div>
+
+            <!-- Export Sprite Sheet / Download Current -->
+            <button id="exportBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Export Strip</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Area -->
+    <div class="flex-grow flex flex-col lg:flex-row overflow-hidden">
+        
+        <!-- Left Toolbar: Drawing Tools & Properties -->
+        <aside class="w-full lg:w-64 bg-slate-900/60 border-b lg:border-b-0 lg:border-r border-slate-800 p-4 flex flex-row lg:flex-col justify-between lg:justify-start gap-4 overflow-x-auto">
+            
+            <!-- Tools Section -->
+            <div class="flex lg:flex-col gap-2">
+                <span class="hidden lg:block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Tools</span>
+                <div class="flex lg:grid lg:grid-cols-2 gap-2">
+                    <button data-tool="brush" class="tool-btn active flex items-center justify-center lg:justify-start gap-2 p-2.5 rounded-xl bg-indigo-600 text-white text-xs font-medium transition-all">
+                        <i data-lucide="brush" class="w-4 h-4"></i>
+                        <span class="hidden lg:inline">Brush</span>
+                    </button>
+                    <button data-tool="eraser" class="tool-btn flex items-center justify-center lg:justify-start gap-2 p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-medium transition-all">
+                        <i data-lucide="eraser" class="w-4 h-4"></i>
+                        <span class="hidden lg:inline">Eraser</span>
+                    </button>
+                    <button data-tool="circle" class="tool-btn flex items-center justify-center lg:justify-start gap-2 p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-medium transition-all">
+                        <i data-lucide="circle" class="w-4 h-4"></i>
+                        <span class="hidden lg:inline">Circle</span>
+                    </button>
+                    <button data-tool="rect" class="tool-btn flex items-center justify-center lg:justify-start gap-2 p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-medium transition-all">
+                        <i data-lucide="square" class="w-4 h-4"></i>
+                        <span class="hidden lg:inline">Square</span>
+                    </button>
+                    <button data-tool="line" class="tool-btn flex items-center justify-center lg:justify-start gap-2 p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-medium transition-all">
+                        <i data-lucide="minus" class="w-4 h-4"></i>
+                        <span class="hidden lg:inline">Line</span>
+                    </button>
+                    <button data-tool="bone" class="tool-btn flex items-center justify-center lg:justify-start gap-2 p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-medium transition-all" title="Click near a joint to branch, or empty space for a root joint">
+                        <i data-lucide="bone" class="w-4 h-4 text-amber-400"></i>
+                        <span class="hidden lg:inline">Add Bone</span>
+                    </button>
+                    <button data-tool="pose" class="tool-btn flex items-center justify-center lg:justify-start gap-2 p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-medium transition-all" title="Drag joints to pose your rig">
+                        <i data-lucide="move" class="w-4 h-4 text-emerald-400"></i>
+                        <span class="hidden lg:inline">Pose Rig</span>
+                    </button>
+                    <button id="clearFrameBtn" class="flex items-center justify-center lg:justify-start gap-2 p-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-medium transition-all">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        <span class="hidden lg:inline">Clear</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Rigging Controls -->
+            <div class="flex lg:flex-col gap-2 border-l lg:border-l-0 lg:border-t border-slate-800 pl-3 lg:pl-0 lg:pt-3">
+                <span class="hidden lg:block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Rigging</span>
+                <div class="flex lg:flex-col gap-1.5">
+                    <button id="tweenRigBtn" class="flex items-center justify-center lg:justify-between gap-2 px-2.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-medium transition-colors" title="Smoothly interpolate bone positions between frames">
+                        <span class="flex items-center gap-1.5"><i data-lucide="git-commit-horizontal" class="w-3.5 h-3.5"></i> <span class="hidden lg:inline">Smooth Tween:</span></span>
+                        <span id="tweenStatus" class="font-bold">ON</span>
+                    </button>
+                    <button id="clearRigBtn" class="flex items-center justify-center lg:justify-start gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-400 hover:text-rose-400 text-xs font-medium transition-colors">
+                        <i data-lucide="unplug" class="w-3.5 h-3.5"></i>
+                        <span class="hidden lg:inline">Delete Rig</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Color Palette -->
+            <div class="flex lg:flex-col gap-2 items-center lg:items-stretch">
+                <span class="hidden lg:block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mt-2">Color</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button data-color="#0f172a" class="swatch-btn w-6 h-6 rounded-full bg-slate-900 ring-2 ring-indigo-500 ring-offset-2 ring-offset-slate-900"></button>
+                    <button data-color="#ef4444" class="swatch-btn w-6 h-6 rounded-full bg-red-500"></button>
+                    <button data-color="#f97316" class="swatch-btn w-6 h-6 rounded-full bg-orange-500"></button>
+                    <button data-color="#eab308" class="swatch-btn w-6 h-6 rounded-full bg-yellow-500"></button>
+                    <button data-color="#22c55e" class="swatch-btn w-6 h-6 rounded-full bg-green-500"></button>
+                    <button data-color="#3b82f6" class="swatch-btn w-6 h-6 rounded-full bg-blue-500"></button>
+                    <button data-color="#a855f7" class="swatch-btn w-6 h-6 rounded-full bg-purple-500"></button>
+                    <label class="w-6 h-6 rounded-full bg-gradient-to-tr from-pink-500 via-indigo-500 to-cyan-500 cursor-pointer flex items-center justify-center overflow-hidden border border-slate-600" title="Custom Color">
+                        <input type="color" id="customColorPicker" value="#0f172a" class="opacity-0 w-full h-full cursor-pointer">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Brush Size -->
+            <div class="flex lg:flex-col gap-1.5 min-w-[110px]">
+                <div class="flex justify-between text-xs">
+                    <span class="text-slate-400 font-medium">Size</span>
+                    <span id="brushSizeLabel" class="text-indigo-400 font-semibold">6px</span>
+                </div>
+                <input type="range" id="brushSizeInput" min="2" max="40" value="6" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+            </div>
+
+            <!-- Quick Preset Demo Button -->
+            <div class="hidden lg:flex flex-col gap-2 mt-auto pt-4 border-t border-slate-800">
+                <button id="loadRigDemoBtn" class="w-full py-2 px-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 text-xs font-medium flex items-center justify-center gap-2 transition-colors">
+                    <i data-lucide="person-standing" class="w-3.5 h-3.5 text-indigo-400"></i>
+                    Load Rigged Walker Demo
+                </button>
+                <button id="loadDemoBtn" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center justify-center gap-2 transition-colors">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                    Load Bouncing Ball Demo
+                </button>
+            </div>
+        </aside>
+
+        <!-- Center Stage: Drawing Canvas -->
+        <main class="flex-grow bg-slate-950 flex flex-col items-center justify-center p-4 sm:p-8 relative overflow-hidden">
+            <div class="relative shadow-2xl rounded-2xl overflow-hidden border-2 border-slate-800 bg-white">
+                <!-- Onion Skin Layer (renders previous frame transparently) -->
+                <canvas id="onionCanvas" class="absolute inset-0 pointer-events-none opacity-25"></canvas>
+                <!-- Active Drawing Canvas -->
+                <canvas id="mainCanvas" class="canvas-grid block cursor-crosshair touch-none"></canvas>
+                <!-- Preview & Rig Overlay Canvas -->
+                <canvas id="previewCanvas" class="absolute inset-0 pointer-events-none"></canvas>
+            </div>
+            <div class="mt-3 flex flex-wrap justify-center items-center gap-3 text-xs text-slate-400">
+                <span id="frameIndicator" class="font-medium text-slate-300">Frame 1 of 1</span>
+                <span>•</span>
+                <span id="toolIndicator">Tool: Brush</span>
+                <span id="rigHint" class="hidden sm:inline text-amber-400/90">• Tip: Use "Add Bone" to build a skeleton, then "Pose Rig" across frames!</span>
+            </div>
+        </main>
+    </div>
+
+    <!-- Bottom Timeline Bar -->
+    <footer class="bg-slate-900 border-t border-slate-800 p-3 sm:px-6 z-20">
+        <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Timeline</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="duplicateFrameBtn" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors" title="Duplicate current frame">
+                    <i data-lucide="copy-plus" class="w-3.5 h-3.5 text-indigo-400"></i>
+                    Duplicate
+                </button>
+                <button id="addFrameBtn" class="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium shadow-sm transition-colors">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    New Frame
+                </button>
+            </div>
+        </div>
+
+        <!-- Frames Strip -->
+        <div id="timelineContainer" class="timeline-scroll flex items-center gap-3 overflow-x-auto pb-2 pt-1">
+            <!-- Frame thumbnails injected via JS -->
+        </div>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-16 right-4 z-50 transform -translate-y-4 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-800 border border-slate-700 text-white px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2.5 text-xs font-medium">
+            <i data-lucide="info" class="w-4 h-4 text-indigo-400"></i>
+            <span id="toastMsg">Notification</span>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // ==========================================
+        // 1. STATE & CANVAS INITIALIZATION
+        // ==========================================
+        const CANVAS_WIDTH = 640;
+        const CANVAS_HEIGHT = 380;
+
+        const mainCanvas = document.getElementById('mainCanvas');
+        const mainCtx = mainCanvas.getContext('2d', { willReadFrequently: true });
+
+        const onionCanvas = document.getElementById('onionCanvas');
+        const onionCtx = onionCanvas.getContext('2d');
+
+        const previewCanvas = document.getElementById('previewCanvas');
+        const previewCtx = previewCanvas.getContext('2d');
+
+        // Configure canvas dimensions responsively
+        function setupCanvases() {
+            const maxWidth = Math.min(window.innerWidth - 48, CANVAS_WIDTH);
+            const scale = maxWidth / CANVAS_WIDTH;
+            const displayWidth = Math.floor(CANVAS_WIDTH * scale);
+            const displayHeight = Math.floor(CANVAS_HEIGHT * scale);
+
+            [mainCanvas, onionCanvas, previewCanvas].forEach(c => {
+                c.width = CANVAS_WIDTH;
+                c.height = CANVAS_HEIGHT;
+                c.style.width = `${displayWidth}px`;
+                c.style.height = `${displayHeight}px`;
+            });
+            renderRigOverlay();
+        }
+
+        // Application State
+        let frames = []; // Stores ImageData for each frame
+        let currentFrameIndex = 0;
+        let currentTool = 'brush';
+        let currentColor = '#0f172a';
+        let brushSize = 6;
+        let onionSkinEnabled = true;
+
+        // ==========================================
+        // RIGGING & SKELETAL STATE
+        // ==========================================
+        // rigNodes: [{ id, parentId, color, thickness }]
+        let rigNodes = [];
+        // rigPoses: Array per frame -> { [nodeId]: { x, y } }
+        let rigPoses = [];
+        let selectedJointId = null;
+        let draggingJointId = null;
+        let tweenEnabled = true;
+
+        // Drawing State
+        let isDrawing = false;
+        let startX = 0;
+        let startY = 0;
+
+        // Playback State
+        let isPlaying = false;
+        let playbackInterval = null;
+        let fps = 8;
+
+        // ==========================================
+        // 2. FRAME & RIG MANAGEMENT
+        // ==========================================
+        function createBlankImageData() {
+            return mainCtx.createImageData(CANVAS_WIDTH, CANVAS_HEIGHT);
+        }
+
+        function clonePose(poseObj) {
+            const copy = {};
+            if (!poseObj) return copy;
+            for (const id in poseObj) {
+                copy[id] = { x: poseObj[id].x, y: poseObj[id].y };
+            }
+            return copy;
+        }
+
+        function saveCurrentFrame() {
+            frames[currentFrameIndex] = mainCtx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            renderTimeline();
+        }
+
+        function loadFrame(index, customPoseOverride = null) {
+            if (index < 0 || index >= frames.length) return;
+            currentFrameIndex = index;
+            mainCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            mainCtx.putImageData(frames[currentFrameIndex], 0, 0);
+            updateOnionSkin();
+            renderRigOverlay(customPoseOverride);
+            updateUIStatus();
+            renderTimeline();
+        }
+
+        function updateOnionSkin() {
+            onionCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            if (onionSkinEnabled && !isPlaying && currentFrameIndex > 0) {
+                onionCtx.putImageData(frames[currentFrameIndex - 1], 0, 0);
+                // Also render previous frame's rig ghost
+                if (rigNodes.length > 0 && rigPoses[currentFrameIndex - 1]) {
+                    drawRigOnContext(onionCtx, rigPoses[currentFrameIndex - 1], false);
+                }
+            }
+        }
+
+        function addNewFrame(duplicate = false) {
+            if (isPlaying) togglePlay();
+            saveCurrentFrame();
+
+            let newFrameData;
+            if (duplicate) {
+                const currentData = frames[currentFrameIndex];
+                newFrameData = new ImageData(
+                    new Uint8ClampedArray(currentData.data),
+                    currentData.width,
+                    currentData.height
+                );
+            } else {
+                newFrameData = createBlankImageData();
+            }
+
+            // Copy the current rig pose to the new frame so you can immediately pose from it
+            const nextPose = clonePose(rigPoses[currentFrameIndex]);
+
+            frames.splice(currentFrameIndex + 1, 0, newFrameData);
+            rigPoses.splice(currentFrameIndex + 1, 0, nextPose);
+
+            loadFrame(currentFrameIndex + 1);
+            showToast(duplicate ? 'Frame & rig pose duplicated' : 'New frame added (rig carried over)');
+        }
+
+        function deleteFrame(index, e) {
+            e.stopPropagation();
+            if (frames.length <= 1) {
+                mainCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                saveCurrentFrame();
+                showToast('Cleared single frame');
+                return;
+            }
+            if (isPlaying) togglePlay();
+            frames.splice(index, 1);
+            rigPoses.splice(index, 1);
+            const nextIdx = Math.min(index, frames.length - 1);
+            loadFrame(nextIdx);
+            showToast('Frame deleted');
+        }
+
+        // ==========================================
+        // RIGGING RENDER & KINEMATICS HELPERS
+        // ==========================================
+        function findNearestJoint(x, y, radius = 18) {
+            const pose = rigPoses[currentFrameIndex];
+            if (!pose) return null;
+            let closest = null;
+            let minDist = radius;
+            for (const node of rigNodes) {
+                const pt = pose[node.id];
+                if (!pt) continue;
+                const d = Math.hypot(pt.x - x, pt.y - y);
+                if (d < minDist) {
+                    minDist = d;
+                    closest = node.id;
+                }
+            }
+            return closest;
+        }
+
+        // Move a joint and recursively translate all child joints attached to it
+        function moveJointHierarchy(pose, jointId, dx, dy) {
+            if (pose[jointId]) {
+                pose[jointId].x += dx;
+                pose[jointId].y += dy;
+            }
+            const children = rigNodes.filter(n => n.parentId === jointId);
+            for (const child of children) {
+                moveJointHierarchy(pose, child.id, dx, dy);
+            }
+        }
+
+        function drawRigOnContext(ctx, pose, showHandles = true) {
+            if (!pose || rigNodes.length === 0) return;
+
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // 1. Draw Bone Segments (Limbs)
+            for (const node of rigNodes) {
+                if (node.parentId && pose[node.id] && pose[node.parentId]) {
+                    const p1 = pose[node.parentId];
+                    const p2 = pose[node.id];
+
+                    // Draw stylized tapered bone / limb
+                    ctx.strokeStyle = node.color || '#0f172a';
+                    ctx.lineWidth = node.thickness || 8;
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.stroke();
+
+                    // Inner bone highlight line when editing
+                    if (showHandles) {
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            // 2. Draw Interactive Joint Handles (hidden during playback/export)
+            if (showHandles) {
+                for (const node of rigNodes) {
+                    const pt = pose[node.id];
+                    if (!pt) continue;
+                    const isSelected = node.id === selectedJointId;
+                    const isRoot = node.parentId === null;
+
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, isRoot ? 8 : 6, 0, Math.PI * 2);
+                    ctx.fillStyle = isSelected ? '#f59e0b' : (isRoot ? '#ec4899' : '#6366f1');
+                    ctx.fill();
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+
+        function renderRigOverlay(customPose = null) {
+            previewCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            const activePose = customPose || rigPoses[currentFrameIndex];
+            drawRigOnContext(previewCtx, activePose, !isPlaying);
+        }
+
+        // ==========================================
+        // 3. TIMELINE RENDERING
+        // ==========================================
+        function renderTimeline() {
+            const container = document.getElementById('timelineContainer');
+            container.innerHTML = '';
+
+            // Temporary canvas to generate data URLs for thumbnails
+            const thumbCanvas = document.createElement('canvas');
+            thumbCanvas.width = CANVAS_WIDTH;
+            thumbCanvas.height = CANVAS_HEIGHT;
+            const thumbCtx = thumbCanvas.getContext('2d');
+
+            frames.forEach((frameData, idx) => {
+                thumbCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                thumbCtx.putImageData(frameData, 0, 0);
+                if (rigNodes.length > 0 && rigPoses[idx]) {
+                    drawRigOnContext(thumbCtx, rigPoses[idx], false);
+                }
+
+                const isActive = idx === currentFrameIndex;
+                const card = document.createElement('div');
+                card.className = `group relative flex-shrink-0 w-28 h-18 rounded-xl overflow-hidden cursor-pointer border-2 transition-all bg-white ${
+                    isActive ? 'border-indigo-500 ring-2 ring-indigo-500/30 scale-105' : 'border-slate-700 opacity-75 hover:opacity-100'
+                }`;
+                card.onclick = () => {
+                    if (isPlaying) togglePlay();
+                    saveCurrentFrame();
+                    loadFrame(idx);
+                };
+
+                const img = document.createElement('img');
+                img.src = thumbCanvas.toDataURL();
+                img.className = 'w-full h-16 object-contain pointer-events-none';
+
+                const badge = document.createElement('span');
+                badge.className = `absolute bottom-1 left-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                    isActive ? 'bg-indigo-600 text-white' : 'bg-slate-900/80 text-slate-300'
+                }`;
+                badge.textContent = idx + 1;
+
+                const delBtn = document.createElement('button');
+                delBtn.className = 'opacity-0 group-hover:opacity-100 absolute top-1 right-1 w-5 h-5 rounded-md bg-rose-600 text-white flex items-center justify-center transition-opacity hover:bg-rose-500';
+                delBtn.innerHTML = '&times;';
+                delBtn.title = 'Delete frame';
+                delBtn.onclick = (e) => deleteFrame(idx, e);
+
+                card.appendChild(img);
+                card.appendChild(badge);
+                card.appendChild(delBtn);
+                container.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 4. DRAWING ENGINE (MOUSE & TOUCH)
+        // ==========================================
+        function getCanvasCoordinates(e) {
+            const rect = mainCanvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const scaleX = CANVAS_WIDTH / rect.width;
+            const scaleY = CANVAS_HEIGHT / rect.height;
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY
+            };
+        }
+
+        function startDrawing(e) {
+            if (isPlaying) return;
+            isDrawing = true;
+            const coords = getCanvasCoordinates(e);
+            startX = coords.x;
+            startY = coords.y;
+
+            // --- RIGGING: ADD BONE TOOL ---
+            if (currentTool === 'bone') {
+                const clickedJoint = findNearestJoint(startX, startY, 20);
+                if (clickedJoint) {
+                    // Select existing joint to branch a new bone from it
+                    selectedJointId = clickedJoint;
+                    renderRigOverlay();
+                    showToast('Joint selected! Click elsewhere to attach a bone.');
+                } else {
+                    // Create a new joint (connected to selectedJointId if one is active, else root)
+                    const newId = 'j_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+                    rigNodes.push({
+                        id: newId,
+                        parentId: selectedJointId,
+                        color: currentColor,
+                        thickness: Math.max(4, brushSize)
+                    });
+                    // Initialize position across all existing frames
+                    rigPoses.forEach(pose => {
+                        pose[newId] = { x: startX, y: startY };
+                    });
+                    selectedJointId = newId;
+                    renderRigOverlay();
+                    renderTimeline();
+                }
+                isDrawing = false;
+                return;
+            }
+
+            // --- RIGGING: POSE RIG TOOL ---
+            if (currentTool === 'pose') {
+                const hitId = findNearestJoint(startX, startY, 22);
+                if (hitId) {
+                    draggingJointId = hitId;
+                    selectedJointId = hitId;
+                    renderRigOverlay();
+                } else {
+                    selectedJointId = null;
+                    renderRigOverlay();
+                }
+                return;
+            }
+
+            mainCtx.lineCap = 'round';
+            mainCtx.lineJoin = 'round';
+            mainCtx.lineWidth = brushSize;
+
+            if (currentTool === 'brush' || currentTool === 'eraser') {
+                mainCtx.globalCompositeOperation = currentTool === 'eraser' ? 'destination-out' : 'source-over';
+                mainCtx.strokeStyle = currentColor;
+                mainCtx.beginPath();
+                mainCtx.moveTo(startX, startY);
+                mainCtx.lineTo(startX, startY);
+                mainCtx.stroke();
+            }
+        }
+
+        function draw(e) {
+            if (!isDrawing || isPlaying) return;
+            const coords = getCanvasCoordinates(e);
+
+            // --- RIGGING: DRAG JOINT TO POSE ---
+            if (currentTool === 'pose') {
+                if (draggingJointId) {
+                    const pose = rigPoses[currentFrameIndex];
+                    const dx = coords.x - pose[draggingJointId].x;
+                    const dy = coords.y - pose[draggingJointId].y;
+                    // Move joint and its children (Forward Kinematics)
+                    moveJointHierarchy(pose, draggingJointId, dx, dy);
+                    renderRigOverlay();
+                }
+                return;
+            }
+
+            if (currentTool === 'brush' || currentTool === 'eraser') {
+                mainCtx.lineTo(coords.x, coords.y);
+                mainCtx.stroke();
+            } else {
+                // Draw shape preview on previewCanvas
+                previewCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                if (rigNodes.length > 0 && rigPoses[currentFrameIndex]) {
+                    drawRigOnContext(previewCtx, rigPoses[currentFrameIndex], true);
+                }
+                previewCtx.strokeStyle = currentColor;
+                previewCtx.fillStyle = currentColor;
+                previewCtx.lineWidth = brushSize;
+                previewCtx.lineCap = 'round';
+
+                drawShape(previewCtx, currentTool, startX, startY, coords.x, coords.y);
+            }
+        }
+
+        function stopDrawing(e) {
+            if (!isDrawing) return;
+            isDrawing = false;
+
+            if (currentTool === 'pose') {
+                if (draggingJointId) {
+                    draggingJointId = null;
+                    renderTimeline();
+                }
+                return;
+            }
+
+            if (currentTool !== 'brush' && currentTool !== 'eraser' && currentTool !== 'bone') {
+                // Commit shape from preview to main canvas
+                previewCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                const coords = e.changedTouches ? {
+                    x: (e.changedTouches[0].clientX - mainCanvas.getBoundingClientRect().left) * (CANVAS_WIDTH / mainCanvas.getBoundingClientRect().width),
+                    y: (e.changedTouches[0].clientY - mainCanvas.getBoundingClientRect().top) * (CANVAS_HEIGHT / mainCanvas.getBoundingClientRect().height)
+                } : getCanvasCoordinates(e);
+
+                mainCtx.globalCompositeOperation = 'source-over';
+                mainCtx.strokeStyle = currentColor;
+                mainCtx.fillStyle = currentColor;
+                mainCtx.lineWidth = brushSize;
+                drawShape(mainCtx, currentTool, startX, startY, coords.x, coords.y);
+                renderRigOverlay();
+            }
+
+            mainCtx.globalCompositeOperation = 'source-over';
+            saveCurrentFrame();
+        }
+
+        function drawShape(ctx, tool, x1, y1, x2, y2) {
+            ctx.beginPath();
+            if (tool === 'line') {
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            } else if (tool === 'rect') {
+                ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+            } else if (tool === 'circle') {
+                const radius = Math.hypot(x2 - x1, y2 - y1);
+                ctx.arc(x1, y1, radius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        // Pointer Event Listeners
+        mainCanvas.addEventListener('mousedown', startDrawing);
+        mainCanvas.addEventListener('mousemove', draw);
+        window.addEventListener('mouseup', stopDrawing);
+
+        mainCanvas.addEventListener('touchstart', (e) => { e.preventDefault(); startDrawing(e); }, { passive: false });
+        mainCanvas.addEventListener('touchmove', (e) => { e.preventDefault(); draw(e); }, { passive: false });
+        mainCanvas.addEventListener('touchend', stopDrawing);
+
+        // ==========================================
+        // 5. PLAYBACK & ANIMATION LOOP (WITH RIG TWEENING)
+        // ==========================================
+        let playbackAnimFrame = null;
+
+        function getInterpolatedPose(frameFloat) {
+            if (rigNodes.length === 0 || rigPoses.length === 0) return null;
+            const total = frames.length;
+            const idxA = Math.floor(frameFloat) % total;
+            const idxB = (idxA + 1) % total;
+            const t = frameFloat - Math.floor(frameFloat);
+
+            const poseA = rigPoses[idxA];
+            const poseB = rigPoses[idxB];
+            if (!tweenEnabled || !poseA || !poseB) return poseA;
+
+            const blended = {};
+            for (const node of rigNodes) {
+                const pA = poseA[node.id];
+                const pB = poseB[node.id];
+                if (pA && pB) {
+                    blended[node.id] = {
+                        x: pA.x + (pB.x - pA.x) * t,
+                        y: pA.y + (pB.y - pA.y) * t
+                    };
+                }
+            }
+            return blended;
+        }
+
+        function togglePlay() {
+            isPlaying = !isPlaying;
+            const playIcon = document.getElementById('playIcon');
+            const playText = document.getElementById('playText');
+
+            if (isPlaying) {
+                saveCurrentFrame();
+                onionCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                playText.textContent = 'Stop';
+                playIcon.setAttribute('data-lucide', 'square');
+
+                let startTime = performance.now();
+                let lastFrameIdx = -1;
+
+                function playbackLoop(now) {
+                    if (!isPlaying) return;
+                    const elapsedSec = (now - startTime) / 1000;
+                    const frameFloat = (elapsedSec * fps) % frames.length;
+                    const targetIdx = Math.floor(frameFloat);
+
+                    if (targetIdx !== lastFrameIdx) {
+                        lastFrameIdx = targetIdx;
+                        currentFrameIndex = targetIdx;
+                        mainCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                        mainCtx.putImageData(frames[currentFrameIndex], 0, 0);
+                        updateUIStatus();
+                        renderTimeline();
+                    }
+
+                    // Render smoothly interpolated rig pose at 60fps
+                    const interpPose = getInterpolatedPose(frameFloat);
+                    renderRigOverlay(interpPose);
+
+                    playbackAnimFrame = requestAnimationFrame(playbackLoop);
+                }
+                playbackAnimFrame = requestAnimationFrame(playbackLoop);
+            } else {
+                cancelAnimationFrame(playbackAnimFrame);
+                playText.textContent = 'Play';
+                playIcon.setAttribute('data-lucide', 'play');
+                loadFrame(currentFrameIndex);
+            }
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 6. UI CONTROLS & PRESETS
+        // ==========================================
+        function updateUIStatus() {
+            document.getElementById('frameIndicator').textContent = `Frame ${currentFrameIndex + 1} of ${frames.length}`;
+            document.getElementById('toolIndicator').textContent = `Tool: ${currentTool.charAt(0).toUpperCase() + currentTool.slice(1)}`;
+        }
+
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = msg;
+            toast.classList.remove('-translate-y-4', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('-translate-y-4', 'opacity-0');
+            }, 2500);
+        }
+
+        // Tool selection
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentTool = btn.getAttribute('data-tool');
+                if (currentTool === 'bone') {
+                    selectedJointId = null; // Start a fresh chain or click existing joint
+                    showToast('Click canvas to place root joint, then click to extend bones');
+                }
+                document.querySelectorAll('.tool-btn').forEach(b => {
+                    b.classList.remove('bg-indigo-600', 'text-white');
+                    b.classList.add('bg-slate-800/80', 'text-slate-300');
+                });
+                btn.classList.remove('bg-slate-800/80', 'text-slate-300');
+                btn.classList.add('bg-indigo-600', 'text-white');
+                renderRigOverlay();
+                updateUIStatus();
+            });
+        });
+
+        // Rigging buttons
+        document.getElementById('tweenRigBtn').addEventListener('click', () => {
+            tweenEnabled = !tweenEnabled;
+            document.getElementById('tweenStatus').textContent = tweenEnabled ? 'ON' : 'OFF';
+            showToast(tweenEnabled ? 'Smooth bone tweening enabled' : 'Stepped frame-by-frame rig enabled');
+        });
+
+        document.getElementById('clearRigBtn').addEventListener('click', () => {
+            rigNodes = [];
+            rigPoses = frames.map(() => ({}));
+            selectedJointId = null;
+            renderRigOverlay();
+            renderTimeline();
+            showToast('Skeleton rig removed');
+        });
+
+        // Color selection
+        document.querySelectorAll('.swatch-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentColor = btn.getAttribute('data-color');
+                document.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2', 'ring-offset-slate-900'));
+                btn.classList.add('ring-2', 'ring-indigo-500', 'ring-offset-2', 'ring-offset-slate-900');
+            });
+        });
+
+        document.getElementById('customColorPicker').addEventListener('input', (e) => {
+            currentColor = e.target.value;
+        });
+
+        // Brush size
+        document.getElementById('brushSizeInput').addEventListener('input', (e) => {
+            brushSize = parseInt(e.target.value, 10);
+            document.getElementById('brushSizeLabel').textContent = `${brushSize}px`;
+        });
+
+        // Frame actions
+        document.getElementById('addFrameBtn').addEventListener('click', () => addNewFrame(false));
+        document.getElementById('duplicateFrameBtn').addEventListener('click', () => addNewFrame(true));
+        document.getElementById('clearFrameBtn').addEventListener('click', () => {
+            mainCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            saveCurrentFrame();
+        });
+
+        // Playback & Onion Skin
+        document.getElementById('playPauseBtn').addEventListener('click', togglePlay);
+        document.getElementById('prevFrameBtn').addEventListener('click', () => {
+            if (isPlaying) togglePlay();
+            saveCurrentFrame();
+            loadFrame((currentFrameIndex - 1 + frames.length) % frames.length);
+        });
+        document.getElementById('nextFrameBtn').addEventListener('click', () => {
+            if (isPlaying) togglePlay();
+            saveCurrentFrame();
+            loadFrame((currentFrameIndex + 1) % frames.length);
+        });
+
+        document.getElementById('fpsInput').addEventListener('change', (e) => {
+            fps = Math.max(1, Math.min(30, parseInt(e.target.value, 10) || 8));
+            e.target.value = fps;
+            if (isPlaying) {
+                togglePlay();
+                togglePlay();
+            }
+        });
+
+        document.getElementById('onionSkinBtn').addEventListener('click', () => {
+            onionSkinEnabled = !onionSkinEnabled;
+            document.getElementById('onionStatus').textContent = onionSkinEnabled ? 'ON' : 'OFF';
+            updateOnionSkin();
+        });
+
+        // Export Sprite Strip PNG
+        document.getElementById('exportBtn').addEventListener('click', () => {
+            saveCurrentFrame();
+            const stripCanvas = document.createElement('canvas');
+            stripCanvas.width = CANVAS_WIDTH * frames.length;
+            stripCanvas.height = CANVAS_HEIGHT;
+            const stripCtx = stripCanvas.getContext('2d');
+
+            // Fill white background
+            stripCtx.fillStyle = '#ffffff';
+            stripCtx.fillRect(0, 0, stripCanvas.width, stripCanvas.height);
+
+            frames.forEach((frameData, i) => {
+                const tempC = document.createElement('canvas');
+                tempC.width = CANVAS_WIDTH;
+                tempC.height = CANVAS_HEIGHT;
+                const tCtx = tempC.getContext('2d');
+                tCtx.putImageData(frameData, 0, 0);
+                if (rigNodes.length > 0 && rigPoses[i]) {
+                    drawRigOnContext(tCtx, rigPoses[i], false);
+                }
+                stripCtx.drawImage(tempC, i * CANVAS_WIDTH, 0);
+            });
+
+            const link = document.createElement('a');
+            link.download = `kinetix-animation-${frames.length}frames.png`;
+            link.href = stripCanvas.toDataURL('image/png');
+            link.click();
+            showToast('Exported animation sprite strip!');
+        });
+
+        // Built-in Demo 1: Rigged Walking Character
+        document.getElementById('loadRigDemoBtn').addEventListener('click', () => {
+            if (isPlaying) togglePlay();
+            frames = [];
+            rigPoses = [];
+
+            // Define humanoid skeleton hierarchy
+            rigNodes = [
+                { id: 'hip', parentId: null, color: '#6366f1', thickness: 10 },
+                { id: 'chest', parentId: 'hip', color: '#6366f1', thickness: 12 },
+                { id: 'head', parentId: 'chest', color: '#4f46e5', thickness: 18 },
+                { id: 'lElbow', parentId: 'chest', color: '#818cf8', thickness: 7 },
+                { id: 'lHand', parentId: 'lElbow', color: '#818cf8', thickness: 6 },
+                { id: 'rElbow', parentId: 'chest', color: '#4338ca', thickness: 7 },
+                { id: 'rHand', parentId: 'rElbow', color: '#4338ca', thickness: 6 },
+                { id: 'lKnee', parentId: 'hip', color: '#818cf8', thickness: 8 },
+                { id: 'lFoot', parentId: 'lKnee', color: '#818cf8', thickness: 7 },
+                { id: 'rKnee', parentId: 'hip', color: '#3730a3', thickness: 8 },
+                { id: 'rFoot', parentId: 'rKnee', color: '#3730a3', thickness: 7 }
+            ];
+
+            // 4-frame walk cycle keyframes
+            const walkPoses = [
+                {
+                    hip: { x: 320, y: 210 }, chest: { x: 324, y: 150 }, head: { x: 326, y: 118 },
+                    lElbow: { x: 295, y: 180 }, lHand: { x: 275, y: 205 },
+                    rElbow: { x: 350, y: 175 }, rHand: { x: 375, y: 195 },
+                    lKnee: { x: 355, y: 265 }, lFoot: { x: 370, y: 330 },
+                    rKnee: { x: 295, y: 270 }, rFoot: { x: 270, y: 330 }
+                },
+                {
+                    hip: { x: 320, y: 202 }, chest: { x: 322, y: 142 }, head: { x: 324, y: 110 },
+                    lElbow: { x: 318, y: 175 }, lHand: { x: 325, y: 205 },
+                    rElbow: { x: 326, y: 175 }, rHand: { x: 332, y: 205 },
+                    lKnee: { x: 325, y: 268 }, lFoot: { x: 320, y: 330 },
+                    rKnee: { x: 345, y: 255 }, rFoot: { x: 325, y: 310 }
+                },
+                {
+                    hip: { x: 320, y: 210 }, chest: { x: 324, y: 150 }, head: { x: 326, y: 118 },
+                    lElbow: { x: 350, y: 175 }, lHand: { x: 375, y: 195 },
+                    rElbow: { x: 295, y: 180 }, rHand: { x: 275, y: 205 },
+                    lKnee: { x: 295, y: 270 }, lFoot: { x: 270, y: 330 },
+                    rKnee: { x: 355, y: 265 }, rFoot: { x: 370, y: 330 }
+                },
+                {
+                    hip: { x: 320, y: 202 }, chest: { x: 322, y: 142 }, head: { x: 324, y: 110 },
+                    lElbow: { x: 326, y: 175 }, lHand: { x: 332, y: 205 },
+                    rElbow: { x: 318, y: 175 }, rHand: { x: 325, y: 205 },
+                    lKnee: { x: 345, y: 255 }, lFoot: { x: 325, y: 310 },
+                    rKnee: { x: 325, y: 268 }, rFoot: { x: 320, y: 330 }
+                }
+            ];
+
+            walkPoses.forEach(pose => {
+                mainCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                // Ground line
+                mainCtx.strokeStyle = '#cbd5e1';
+                mainCtx.lineWidth = 4;
+                mainCtx.beginPath();
+                mainCtx.moveTo(140, 336);
+                mainCtx.lineTo(500, 336);
+                mainCtx.stroke();
+
+                frames.push(mainCtx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT));
+                rigPoses.push(clonePose(pose));
+            });
+
+            tweenEnabled = true;
+            document.getElementById('tweenStatus').textContent = 'ON';
+            loadFrame(0);
+            showToast('Loaded Rigged Walker Demo! Press Play or select "Pose Rig" to edit joints.');
+        });
+
+        // Built-in Demo 2: Bouncing Ball
+        document.getElementById('loadDemoBtn').addEventListener('click', () => {
+            if (isPlaying) togglePlay();
+            frames = [];
+            rigNodes = [];
+            rigPoses = [];
+            const positions = [
+                { y: 70, rx: 28, ry: 28 },
+                { y: 120, rx: 27, ry: 29 },
+                { y: 200, rx: 25, ry: 32 },
+                { y: 295, rx: 23, ry: 35 },
+                { y: 335, rx: 38, ry: 18 }, // Squash on floor
+                { y: 295, rx: 23, ry: 35 },
+                { y: 200, rx: 25, ry: 32 },
+                { y: 120, rx: 27, ry: 29 }
+            ];
+
+            positions.forEach(pos => {
+                mainCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                // Floor line
+                mainCtx.strokeStyle = '#cbd5e1';
+                mainCtx.lineWidth = 4;
+                mainCtx.beginPath();
+                mainCtx.moveTo(120, 355);
+                mainCtx.lineTo(520, 355);
+                mainCtx.stroke();
+
+                // Bouncing Ball
+                mainCtx.fillStyle = '#6366f1';
+                mainCtx.beginPath();
+                mainCtx.ellipse(CANVAS_WIDTH / 2, pos.y, pos.rx, pos.ry, 0, 0, Math.PI * 2);
+                mainCtx.fill();
+
+                frames.push(mainCtx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT));
+                rigPoses.push({});
+            });
+
+            loadFrame(0);
+            showToast('Loaded bouncing ball demo! Press Play.');
+        });
+
+        // ==========================================
+        // 7. INITIALIZE APP
+        // ==========================================
+        window.addEventListener('resize', setupCanvases);
+        window.onload = function() {
+            setupCanvases();
+            frames.push(createBlankImageData());
+            rigPoses.push({});
+            loadFrame(0);
+        };
+    </script>
+</body>
+</html>
