@@ -1,9 +1,0 @@
-// Animating Rocks! clone — config / random lists (kept minimal; app lives in index.html)
-title
-  Animating Rocks Clone! Stick Figure Animation
-
-$meta
-  title = Animating Rocks Clone — Stick Figure Animation
-  description = A free browser-based stick figure animation tool. Easy to use! Great for learning! Clone built on Perchance.
-  header
-    mode = minimal
